@@ -3,6 +3,10 @@
 Four one-time steps (plus an optional fifth for music), then a short
 checklist to make sure everything works.
 
+> **Updating from the first version?** Run migration 3 below
+> (`20261202000000_music.sql`) when you get the chance. Todi keeps working
+> without it, but music settings can't be saved until it's run.
+
 ## 1. Create Todi's tables in Supabase
 
 Run each file in [`supabase/migrations/`](../supabase/migrations/) once, in

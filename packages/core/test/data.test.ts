@@ -9,17 +9,17 @@ describe('saveCheckin', () => {
     const { db, calls } = fakeDb({ data: row, status: 201 });
     const saved = await saveCheckin(db, { trigger: 'login', text: '  hello \n' });
     expect(calls[0]).toEqual({ method: 'from', args: ['checkins'] });
-    expect(calls.find((c) => c.method === 'insert')?.args[0]).toEqual({ trigger: 'login', text: 'hello', music_started: false });
+    expect(calls.find((c) => c.method === 'insert')?.args[0]).toEqual({ trigger: 'login', text: 'hello' });
     expect(saved).toEqual({ id: 'c1', createdAt: '2026-12-01T12:00:00Z', trigger: 'login', text: 'hello' });
   });
 
-  it('sends music_started true when given, false by default', async () => {
+  it('sends music_started only when music played, so saving works before the music migration', async () => {
     const a = fakeDb({ data: row, status: 201 });
     await saveCheckin(a.db, { trigger: 'login', text: 'hi', musicStarted: true });
     expect((a.calls.find((c) => c.method === 'insert')?.args[0] as Record<string, unknown>).music_started).toBe(true);
     const b = fakeDb({ data: row, status: 201 });
-    await saveCheckin(b.db, { trigger: 'login', text: 'hi' });
-    expect((b.calls.find((c) => c.method === 'insert')?.args[0] as Record<string, unknown>).music_started).toBe(false);
+    await saveCheckin(b.db, { trigger: 'login', text: 'hi', musicStarted: false });
+    expect(b.calls.find((c) => c.method === 'insert')?.args[0]).not.toHaveProperty('music_started');
   });
 
   it('rejects blank with invalid and makes no call', async () => {
@@ -82,6 +82,26 @@ describe('settings', () => {
       spotifyPlaylistUri: 'spotify:playlist:37i9dQZF1DX8NTLI2TtZa6',
       spotifyPlaylistName: 'Focus',
     });
+  });
+
+  it('getSettings works before the music migration', async () => {
+    const { db, calls } = fakeDb([
+      { error: { message: 'column settings.music_enabled does not exist', code: '42703' }, status: 400 },
+      { data: { checkin_interval_minutes: 60 } },
+    ]);
+    expect(await getSettings(db)).toEqual({ checkinIntervalMinutes: 60, musicEnabled: true, spotifyPlaylistUri: null, spotifyPlaylistName: null });
+    expect(calls.filter((c) => c.method === 'select').map((c) => c.args[0])).toEqual([
+      'checkin_interval_minutes, music_enabled, spotify_playlist_uri, spotify_playlist_name',
+      'checkin_interval_minutes',
+    ]);
+  });
+
+  it('changing the interval works before the music migration', async () => {
+    const { db } = fakeDb([
+      { error: { message: 'column settings.music_enabled does not exist', code: '42703' }, status: 400 },
+      { data: { checkin_interval_minutes: 120 } },
+    ]);
+    expect(await updateSettings(db, { checkinIntervalMinutes: 120 })).toMatchObject({ checkinIntervalMinutes: 120 });
   });
 
   it('updateSettings writes only the given fields', async () => {

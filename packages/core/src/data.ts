@@ -8,6 +8,8 @@ export class TodiDataError extends Error {
   constructor(
     readonly kind: TodiDataErrorKind,
     message: string,
+    /** Postgres/PostgREST error code, when there is one. */
+    readonly code?: string,
   ) {
     super(message);
     this.name = 'TodiDataError';
@@ -28,8 +30,11 @@ async function run<T>(query: PromiseLike<PgResponse<T>>): Promise<T | null> {
   const message = res.error.message ?? 'Unknown error';
   if (res.status === 0) throw new TodiDataError('offline', message);
   if (res.status === 401 || res.status === 403 || res.error.code === 'PGRST301') throw new TodiDataError('auth', message);
-  throw new TodiDataError('unknown', message);
+  throw new TodiDataError('unknown', message, res.error.code);
 }
+
+/** Postgres "undefined column": the database hasn't had a newer migration yet. */
+const isMissingColumn = (e: unknown) => e instanceof TodiDataError && e.code === '42703';
 
 interface CheckinRow { id: string; created_at: string; trigger: CheckinTrigger; text: string }
 const toCheckin = (r: CheckinRow): Checkin => ({ id: r.id, createdAt: r.created_at, trigger: r.trigger, text: r.text });
@@ -42,7 +47,7 @@ export async function saveCheckin(
   if (text.length === 0) throw new TodiDataError('invalid', 'Check-in text is empty');
   if (text.length > CHECKIN_MAX_LENGTH) throw new TodiDataError('invalid', `Check-in text is over ${CHECKIN_MAX_LENGTH} characters`);
   const row = await run<CheckinRow>(
-    db.from('checkins').insert({ trigger: input.trigger, text, music_started: input.musicStarted ?? false }).select('id, created_at, trigger, text').single(),
+    db.from('checkins').insert({ trigger: input.trigger, text, ...(input.musicStarted ? { music_started: true } : {}) }).select('id, created_at, trigger, text').single(),
   );
   if (!row) throw new TodiDataError('unknown', 'No row returned');
   return toCheckin(row);
@@ -62,16 +67,28 @@ interface SettingsRow {
   spotify_playlist_name: string | null;
 }
 const SETTINGS_COLUMNS = 'checkin_interval_minutes, music_enabled, spotify_playlist_uri, spotify_playlist_name';
-const toSettings = (r: SettingsRow): Settings => ({
-  checkinIntervalMinutes: r.checkin_interval_minutes,
-  musicEnabled: r.music_enabled,
-  spotifyPlaylistUri: r.spotify_playlist_uri,
-  spotifyPlaylistName: r.spotify_playlist_name,
+const BASE_COLUMNS = 'checkin_interval_minutes';
+const toSettings = (r: Partial<SettingsRow>): Settings => ({
+  checkinIntervalMinutes: r.checkin_interval_minutes ?? DEFAULT_SETTINGS.checkinIntervalMinutes,
+  musicEnabled: r.music_enabled ?? DEFAULT_SETTINGS.musicEnabled,
+  spotifyPlaylistUri: r.spotify_playlist_uri ?? null,
+  spotifyPlaylistName: r.spotify_playlist_name ?? null,
 });
 
-export async function getSettings(db: SupabaseClient): Promise<Settings> {
-  const row = await run<SettingsRow>(db.from('settings').select(SETTINGS_COLUMNS).maybeSingle());
+/** Runs a settings query; before the music migration, retries with the original columns only. */
+async function settingsQuery(query: (columns: string) => PromiseLike<PgResponse<Partial<SettingsRow>>>): Promise<Settings> {
+  let row: Partial<SettingsRow> | null;
+  try {
+    row = await run(query(SETTINGS_COLUMNS));
+  } catch (e) {
+    if (!isMissingColumn(e)) throw e;
+    row = await run(query(BASE_COLUMNS));
+  }
   return row ? toSettings(row) : { ...DEFAULT_SETTINGS };
+}
+
+export async function getSettings(db: SupabaseClient): Promise<Settings> {
+  return settingsQuery((cols) => db.from('settings').select(cols).maybeSingle());
 }
 
 export async function updateSettings(db: SupabaseClient, patch: Partial<Settings>): Promise<Settings> {
@@ -90,6 +107,5 @@ export async function updateSettings(db: SupabaseClient, patch: Partial<Settings
     values.spotify_playlist_uri = uri;
   }
   if (patch.spotifyPlaylistName !== undefined) values.spotify_playlist_name = patch.spotifyPlaylistName?.slice(0, 200) ?? null;
-  const row = await run<SettingsRow>(db.from('settings').upsert(values, { onConflict: 'user_id' }).select(SETTINGS_COLUMNS).single());
-  return row ? toSettings(row) : { ...DEFAULT_SETTINGS };
+  return settingsQuery((cols) => db.from('settings').upsert(values, { onConflict: 'user_id' }).select(cols).single());
 }
