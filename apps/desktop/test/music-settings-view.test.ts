@@ -22,7 +22,7 @@ function api(s: SpotifyStatus, over: Partial<MusicSettingsApi> = {}): MusicSetti
     connectSpotify: vi.fn(async () => ({ ok: true as const, playlistName: 'Binaural Focus' })),
     disconnectSpotify: vi.fn(async () => undefined),
     setPlaylistLink: vi.fn(async () => ({ ok: true as const, name: 'My Mix' })),
-    setMusicEnabled: vi.fn(async () => undefined),
+    setMusicEnabled: vi.fn(async () => ({ ok: true as const })),
     ...over,
   };
 }
@@ -67,6 +67,29 @@ describe('music settings', () => {
     box.checked = true;
     box.dispatchEvent(new Event('change'));
     expect(a.setMusicEnabled).toHaveBeenCalledWith(true);
+  });
+
+  it('a failed music toggle is undone and explained', async () => {
+    const a = api(status({ connected: true, musicEnabled: true }), {
+      setMusicEnabled: vi.fn(async () => ({ ok: false as const, message: "Couldn't save — check your connection." })),
+    });
+    await mountMusicSettings(document, a);
+    const box = $<HTMLInputElement>('music-enabled');
+    box.checked = false;
+    box.dispatchEvent(new Event('change'));
+    await flush();
+    expect(box.checked).toBe(true);
+    expect($('music-message').textContent).toBe("Couldn't save — check your connection.");
+  });
+
+  it('re-renders when the window regains focus', async () => {
+    const a = api(status({ connected: true, playlistName: 'Binaural Focus' }));
+    await mountMusicSettings(document, a);
+    (a.spotifyStatus as ReturnType<typeof vi.fn>).mockResolvedValue(status({ needsReconnect: true }));
+    window.dispatchEvent(new Event('focus'));
+    await flush();
+    expect($('spotify-connect').textContent).toBe('Reconnect Spotify');
+    expect($('spotify-status').textContent).toBe('Spotify needs reconnecting.');
   });
 
   it('a bad link shows the error message', async () => {

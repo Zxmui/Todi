@@ -24,6 +24,7 @@ export interface SpotifyClient {
 }
 
 const API = 'https://api.spotify.com/v1';
+const REQUEST_TIMEOUT_MS = 10_000;
 
 interface ApiError { error?: { reason?: string; message?: string } }
 
@@ -50,6 +51,7 @@ export function createSpotifyClient(deps: { fetch: typeof fetch; clientId: strin
       try {
         return await deps.fetch(`${API}${path}`, {
           method: init.method ?? 'GET',
+          signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
           headers: { authorization: `Bearer ${t.accessToken}`, ...(init.body ? { 'content-type': 'application/json' } : {}) },
           ...(init.body ? { body: JSON.stringify(init.body) } : {}),
         });

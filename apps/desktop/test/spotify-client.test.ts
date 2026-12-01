@@ -86,6 +86,16 @@ describe('createSpotifyClient', () => {
     expect(JSON.parse(f.calls[0]!.body!)).toEqual({ context_uri: 'spotify:playlist:37i9dQZF1DX8NTLI2TtZa6' });
   });
 
+  it('every request has a timeout signal', async () => {
+    const seen: Array<AbortSignal | null | undefined> = [];
+    const fn = (async (_url: string, init: RequestInit = {}) => {
+      seen.push(init.signal);
+      return new Response(JSON.stringify({ devices: [] }), { status: 200 });
+    }) as unknown as typeof fetch;
+    await createSpotifyClient({ fetch: fn, clientId: 'cid', tokens: store(fresh()), now }).listDevices();
+    expect(seen[0]).toBeInstanceOf(AbortSignal);
+  });
+
   it('pause calls the pause endpoint', async () => {
     const f = scripted([{ status: 204 }]);
     await createSpotifyClient({ fetch: f.fn, clientId: 'cid', tokens: store(fresh()), now }).pause();

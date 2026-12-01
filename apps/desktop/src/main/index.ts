@@ -1,4 +1,4 @@
-import { DEFAULT_SETTINGS, getSettings, type CheckinTrigger, type Settings } from '@todi/core';
+import { getSettings, type CheckinTrigger } from '@todi/core';
 import { app, Menu, nativeImage, powerMonitor, Tray } from 'electron';
 import path from 'node:path';
 import { bus } from './bus';
@@ -6,6 +6,7 @@ import { getEnvironment } from './environment';
 import { registerAuthIpc, registerCheckinIpc } from './ipc';
 import { shouldRegisterLoginItem } from './login-item';
 import { createScheduler } from './scheduler';
+import { createSettingsCache } from './settings-cache';
 import { setUpSpotify } from './spotify';
 import { ensureSignedIn, getDb, signOut, watchAuth } from './supabase';
 import { buildTrayMenu } from './tray';
@@ -13,7 +14,7 @@ import { focusCheckinWindow, setQuitting, showCheckinWindow, showMainWindow } fr
 
 let tray: Tray | null = null;
 const trayState = { paused: false, signedIn: false };
-let settings: Settings = { ...DEFAULT_SETTINGS };
+const settingsCache = createSettingsCache(() => getSettings(getDb()));
 let currentTrigger: CheckinTrigger = 'manual';
 let music: ReturnType<typeof setUpSpotify> | null = null;
 
@@ -41,21 +42,20 @@ function setTrayState(patch: Partial<typeof trayState>): void {
 }
 
 async function loadSettings(): Promise<void> {
-  try {
-    settings = await getSettings(getDb());
-  } catch {
-    // keep the last known settings
-  }
+  await settingsCache.fresh();
 }
 
 const scheduler = createScheduler({
   now: () => new Date(),
   getEnvironment,
-  getSettings: async () => settings,
+  getSettings: async () => settingsCache.current(),
   ensureSignedIn,
   openCheckin: (trigger) => {
     currentTrigger = trigger;
-    showCheckinWindow(trigger, () => scheduler.onClosed());
+    showCheckinWindow(trigger, () => {
+      music?.onCheckinClosed();
+      scheduler.onClosed();
+    });
     music?.onCheckinOpened();
   },
   focusCheckin: () => focusCheckinWindow(),
@@ -112,14 +112,14 @@ if (!app.requestSingleInstanceLock()) {
     registerCheckinIpc({
       scheduler,
       currentTrigger: () => currentTrigger,
-      onSettings: (s) => (settings = s),
+      onSettings: (s) => settingsCache.set(s),
       musicStarted: () => music?.musicStarted() ?? false,
       isPaused: () => {
         const until = scheduler.state().pausedUntil;
         return until !== null && until.getTime() > Date.now();
       },
     });
-    music = setUpSpotify({ getSettings: () => settings, onSettings: (s) => (settings = s) });
+    music = setUpSpotify({ freshSettings: () => settingsCache.fresh(), onSettings: (s) => settingsCache.set(s) });
     refreshTray();
 
     const fromLogin = process.argv.includes('--from-login');

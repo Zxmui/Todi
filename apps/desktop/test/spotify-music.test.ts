@@ -23,7 +23,17 @@ function client(deviceLists: SpotifyDevice[][], over: Partial<SpotifyClient> = {
   return c;
 }
 function deps(c: ReturnType<typeof client>, over: Partial<Parameters<typeof startMusic>[0]> = {}) {
-  return { client: c, settings, hostname: 'desktop-todi', launchSpotify: vi.fn(), sleep: vi.fn(async () => undefined), configured: true, ...over };
+  return {
+    client: c,
+    settings,
+    hostname: 'desktop-todi',
+    launchSpotify: vi.fn(),
+    sleep: vi.fn(async () => undefined),
+    configured: true,
+    revoked: false,
+    isCurrent: () => true,
+    ...over,
+  };
 }
 
 describe('pickDevice', () => {
@@ -74,9 +84,34 @@ describe('startMusic', () => {
     expect(c.listDevices).not.toHaveBeenCalled();
   });
 
-  it('not connected → reconnect', async () => {
+  it('never connected or disconnected on purpose → not-connected (quiet)', async () => {
     const c = client([[pc]], { isConnected: vi.fn(() => false) });
-    expect(await startMusic(deps(c))).toEqual({ started: false, reason: 'reconnect' });
+    expect(await startMusic(deps(c))).toEqual({ started: false, reason: 'not-connected' });
+  });
+
+  it('login revoked by Spotify → reconnect', async () => {
+    const c = client([[pc]], { isConnected: vi.fn(() => false) });
+    expect(await startMusic(deps(c, { revoked: true }))).toEqual({ started: false, reason: 'reconnect' });
+  });
+
+  it('does not launch Spotify for a check-in that is already closed', async () => {
+    const c = client([[]]);
+    const d = deps(c, { isCurrent: () => false });
+    expect(await startMusic(d)).toEqual({ started: false, reason: 'cancelled' });
+    expect(d.launchSpotify).not.toHaveBeenCalled();
+  });
+
+  it('does not play if the check-in closed while waiting for Spotify', async () => {
+    let current = true;
+    const c = client([[], [], [pc]]);
+    const d = deps(c, {
+      isCurrent: () => current,
+      sleep: vi.fn(async () => {
+        current = false;
+      }),
+    });
+    expect(await startMusic(d)).toEqual({ started: false, reason: 'cancelled' });
+    expect(c.play).not.toHaveBeenCalled();
   });
 
   it('no playlist chosen → no-playlist', async () => {

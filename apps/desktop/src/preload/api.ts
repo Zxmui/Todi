@@ -30,7 +30,7 @@ export interface TodiApi {
   connectSpotify(): Promise<{ ok: true; playlistName: string | null } | { ok: false; message: string }>;
   disconnectSpotify(): Promise<void>;
   setPlaylistLink(link: string): Promise<{ ok: true; name: string } | { ok: false; message: string }>;
-  setMusicEnabled(on: boolean): Promise<void>;
+  setMusicEnabled(on: boolean): Promise<{ ok: true } | { ok: false; message: string }>;
   stopMusic(): void;
   onMusicState(cb: (s: MusicState) => void): void;
 }

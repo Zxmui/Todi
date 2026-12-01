@@ -30,7 +30,17 @@ export async function mountMusicSettings(doc: Document, api: MusicSettingsApi): 
     link.disabled = use.disabled = !s.connected;
   }
 
-  enabled.addEventListener('change', () => void api.setMusicEnabled(enabled.checked));
+  enabled.addEventListener('change', async () => {
+    const wanted = enabled.checked;
+    const res = await api.setMusicEnabled(wanted);
+    if (!res.ok) {
+      enabled.checked = !wanted;
+      message.textContent = res.message;
+    } else {
+      message.textContent = '';
+    }
+  });
+  doc.defaultView?.addEventListener('focus', () => void render());
   connect.addEventListener('click', async () => {
     connect.disabled = true;
     message.textContent = 'Finish connecting in your browser…';

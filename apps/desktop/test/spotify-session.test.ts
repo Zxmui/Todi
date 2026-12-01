@@ -31,7 +31,42 @@ describe('createMusicSession', () => {
     expect(s.musicStarted()).toBe(false);
   });
 
-  it.each(['disabled', 'not-configured', 'no-playlist'] as const)('%s sends off', async (reason) => {
+  it('a result for a check-in closed meanwhile sends nothing and does not count as started', async () => {
+    let finish!: (r: MusicResult) => void;
+    const send = vi.fn();
+    const s = createMusicSession({ start: () => new Promise<MusicResult>((r) => (finish = r)), send });
+    s.onCheckinOpened();
+    s.onCheckinClosed();
+    finish({ started: true, playlistName: 'A' });
+    await flush();
+    expect(send).not.toHaveBeenCalled();
+    expect(s.musicStarted()).toBe(false);
+  });
+
+  it('isCurrent is false once the check-in closes', () => {
+    let isCurrent: (() => boolean) | undefined;
+    const s = createMusicSession({
+      start: (current) => {
+        isCurrent = current;
+        return new Promise<MusicResult>(() => undefined);
+      },
+      send: vi.fn(),
+    });
+    s.onCheckinOpened();
+    expect(isCurrent!()).toBe(true);
+    s.onCheckinClosed();
+    expect(isCurrent!()).toBe(false);
+  });
+
+  it('refocuses the check-in after music starts', async () => {
+    const onStarted = vi.fn();
+    const s = createMusicSession({ start: async () => ({ started: true, playlistName: 'A' }), send: vi.fn(), onStarted });
+    s.onCheckinOpened();
+    await flush();
+    expect(onStarted).toHaveBeenCalled();
+  });
+
+  it.each(['disabled', 'not-configured', 'no-playlist', 'not-connected', 'cancelled'] as const)('%s sends off', async (reason) => {
     const send = vi.fn();
     const s = createMusicSession({ start: async () => ({ started: false, reason }), send });
     s.onCheckinOpened();
