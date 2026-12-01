@@ -34,6 +34,7 @@ export function createScheduler(deps: SchedulerDeps): Scheduler {
   const st: ScheduleState = {
     startedAt: deps.now(),
     lastSavedAt: null,
+    lastDismissedAt: null,
     snoozedUntil: null,
     pausedUntil: null,
     windowOpen: false,
@@ -42,6 +43,8 @@ export function createScheduler(deps: SchedulerDeps): Scheduler {
   // Events are handled one at a time so a burst (unlock + resume + tick) opens one window.
   let queue: Promise<void> = Promise.resolve();
   let openTrigger: CheckinTrigger | null = null;
+  // Whether the open window was saved or snoozed; closing it otherwise is a dismissal.
+  let handledSinceOpen = false;
 
   async function process(event: ScheduleEvent): Promise<void> {
     const env = await deps.getEnvironment().catch(() => SAFE_ENV);
@@ -64,6 +67,7 @@ export function createScheduler(deps: SchedulerDeps): Scheduler {
     if (st.snoozedUntil && st.snoozedUntil.getTime() <= now.getTime()) st.snoozedUntil = null;
     st.windowOpen = true;
     openTrigger = d.trigger;
+    handledSinceOpen = false;
     deps.openCheckin(d.trigger);
   }
 
@@ -73,15 +77,21 @@ export function createScheduler(deps: SchedulerDeps): Scheduler {
       return queue;
     },
     onSaved(at) {
+      handledSinceOpen = true;
       st.lastSavedAt = at;
       st.pending = null;
       st.snoozedUntil = null;
     },
     onClosed() {
+      if (st.windowOpen && !handledSinceOpen) {
+        st.lastDismissedAt = deps.now();
+        st.pending = null;
+      }
       st.windowOpen = false;
     },
     snooze() {
       // Bring back the check-in that was open once the snooze ends.
+      handledSinceOpen = true;
       st.pending = openTrigger ?? 'interval';
       st.snoozedUntil = new Date(deps.now().getTime() + SNOOZE_MINUTES * 60_000);
       st.windowOpen = false;

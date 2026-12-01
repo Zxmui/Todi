@@ -85,6 +85,32 @@ describe('createScheduler', () => {
     expect(deps.openCheckin).toHaveBeenLastCalledWith('interval');
   });
 
+  it('closing a check-in without saving does not reopen it a minute later', async () => {
+    const { s, deps, advance } = setup();
+    advance(181);
+    await s.handle('tick');
+    expect(deps.openCheckin).toHaveBeenCalledTimes(1);
+    s.onClosed();
+    for (let i = 0; i < 5; i++) {
+      advance(1);
+      await s.handle('tick');
+    }
+    expect(deps.openCheckin).toHaveBeenCalledTimes(1);
+    advance(180);
+    await s.handle('tick');
+    expect(deps.openCheckin).toHaveBeenCalledTimes(2);
+  });
+
+  it('closing after a snooze is not a dismissal', async () => {
+    const { s, deps, advance } = setup();
+    await s.handle('login');
+    s.snooze();
+    s.onClosed();
+    advance(30);
+    await s.handle('tick');
+    expect(deps.openCheckin).toHaveBeenCalledTimes(2);
+  });
+
   it('manual while the window is open focuses it', async () => {
     const { s, deps } = setup();
     await s.handle('login');

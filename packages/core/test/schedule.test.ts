@@ -8,6 +8,7 @@ const env: Environment = { idleSeconds: 0, fullscreen: false };
 const base = (over: Partial<ScheduleState> = {}): ScheduleState => ({
   startedAt: minsAgo(5),
   lastSavedAt: null,
+  lastDismissedAt: null,
   snoozedUntil: null,
   pausedUntil: null,
   windowOpen: false,
@@ -92,6 +93,18 @@ describe('decide', () => {
     const s = base({ lastSavedAt: minsFromNow(60) });
     expect(decide(s, 'unlock', env, now, settings)).toEqual({ action: 'open', trigger: 'unlock' });
     expect(decide(s, 'tick', env, now, settings)).toEqual({ action: 'skip' });
+  });
+
+  it('tick 10 min after a dismissal skips even when the last save is old', () => {
+    expect(decide(base({ lastSavedAt: minsAgo(500), lastDismissedAt: minsAgo(10) }), 'tick', env, now, settings)).toEqual({ action: 'skip' });
+  });
+
+  it('tick 180 min after a dismissal opens interval', () => {
+    expect(decide(base({ lastSavedAt: minsAgo(500), lastDismissedAt: minsAgo(180) }), 'tick', env, now, settings)).toEqual({ action: 'open', trigger: 'interval' });
+  });
+
+  it('unlock 10 min after a dismissal is skipped', () => {
+    expect(decide(base({ lastDismissedAt: minsAgo(10) }), 'unlock', env, now, settings)).toEqual({ action: 'skip' });
   });
 
   it('custom interval 60 min: tick at 60 min opens', () => {
