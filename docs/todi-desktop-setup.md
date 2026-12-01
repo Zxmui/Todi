@@ -4,13 +4,19 @@ Four one-time steps, then a short checklist to make sure everything works.
 
 ## 1. Create Todi's tables in Supabase
 
-1. Open your project in the Supabase dashboard → **SQL Editor** → **New query**.
-2. Paste the whole contents of
-   [`supabase/migrations/20261201000000_checkins_settings.sql`](../supabase/migrations/20261201000000_checkins_settings.sql)
-   and click **Run**. You should see "Success. No rows returned".
+Run each file in [`supabase/migrations/`](../supabase/migrations/) once, in
+order. For each one: open your project in the Supabase dashboard →
+**SQL Editor** → **New query**, paste the whole file and click **Run**. You
+should see "Success. No rows returned".
 
-This creates two private tables (`checkins` and `settings`). Only you, signed
-in, can read or write them.
+1. [`20261201000000_checkins_settings.sql`](../supabase/migrations/20261201000000_checkins_settings.sql)
+   creates two private tables (`checkins` and `settings`). Only you, signed
+   in, can read or write them.
+2. [`20261201010000_checkins_text_not_blank.sql`](../supabase/migrations/20261201010000_checkins_text_not_blank.sql)
+   stops check-ins that are only blank lines from being saved.
+
+If a file says `relation "checkins" already exists`, it was already run:
+skip it and go on to the next.
 
 ## 2. Create your Todi login
 
@@ -20,9 +26,12 @@ Supabase dashboard → **Authentication** → **Users** → **Add user** →
 
 ## 3. Download the installer
 
-1. On GitHub, open the repository's **Actions** tab → **Desktop (Windows)**.
-2. Open the latest green run and download the **Todi-Setup** artifact (a
-   zip). Unzip it to get `Todi-Setup-0.1.0.exe`.
+1. Sign in to GitHub, open the repository's **Actions** tab →
+   **Desktop (Windows)**.
+2. Open the latest green run (a new one is built on every push to `master`
+   or a `claude/...` branch) and, under **Artifacts**, download
+   **Todi-Setup** (a zip). Unzip it to get `Todi-Setup-0.1.0.exe`.
+   GitHub keeps each run's download for 90 days; push again for a fresh one.
 
 ## 4. Install
 
