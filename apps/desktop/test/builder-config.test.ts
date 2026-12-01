@@ -22,6 +22,11 @@ describe('electron-builder config', () => {
     expect(cfg.nsis.shortcutName).toBe('Todi');
   });
 
+  it('pins an exact Electron version (workspaces hoist electron, so electron-builder cannot resolve a range)', () => {
+    const pkg = JSON.parse(readFileSync(path.join(__dirname, '../package.json'), 'utf8'));
+    expect(pkg.devDependencies.electron).toMatch(/^\d+\.\d+\.\d+$/);
+  });
+
   it('ships the icon and assets the app loads at runtime', () => {
     expect(cfg.files).toEqual(expect.arrayContaining(['dist/**', 'assets/**', 'package.json']));
   });

@@ -2,7 +2,7 @@ name: Desktop (Windows)
 
 on:
   push:
-    branches: [master]
+    branches: [master, 'claude/**']
   pull_request:
     paths: ['apps/desktop/**', 'packages/**', 'package.json', 'package-lock.json', '.github/workflows/desktop-windows.yml']
   workflow_dispatch:
