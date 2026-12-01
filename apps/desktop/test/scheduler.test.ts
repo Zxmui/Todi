@@ -9,7 +9,7 @@ function setup(opts: { signedIn?: boolean; env?: Environment } = {}) {
     now: () => now,
     getEnvironment: vi.fn(async () => env),
     getSettings: vi.fn(async () => DEFAULT_SETTINGS),
-    ensureSignedIn: vi.fn(async () => opts.signedIn ?? true),
+    ensureSignedIn: vi.fn(async (_prompt: boolean) => opts.signedIn ?? true),
     openCheckin: vi.fn(),
     focusCheckin: vi.fn(),
   };
@@ -64,6 +64,27 @@ describe('createScheduler', () => {
     await s.handle('login');
     expect(deps.openCheckin).not.toHaveBeenCalled();
     expect(s.state().pending).toBe('login');
+  });
+
+  it('a blocked check-in asks for sign-in once, not every tick', async () => {
+    const { s, deps, advance } = setup({ signedIn: false });
+    await s.handle('login');
+    for (let i = 0; i < 5; i++) {
+      advance(1);
+      await s.handle('tick');
+    }
+    const prompts = deps.ensureSignedIn.mock.calls.filter((c) => c[0] === true).length;
+    expect(prompts).toBe(1);
+    expect(deps.openCheckin).not.toHaveBeenCalled();
+  });
+
+  it('opens the blocked check-in once signed in, without prompting again', async () => {
+    const { s, deps, advance } = setup({ signedIn: false });
+    await s.handle('login');
+    deps.ensureSignedIn.mockResolvedValue(true);
+    advance(1);
+    await s.handle('tick');
+    expect(deps.openCheckin).toHaveBeenCalledWith('login');
   });
 
   it('does not ask for sign-in when nothing is due', async () => {

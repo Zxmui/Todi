@@ -12,7 +12,8 @@ export interface SchedulerDeps {
   now(): Date;
   getEnvironment(): Promise<Environment>;
   getSettings(): Promise<Settings>;
-  ensureSignedIn(): Promise<boolean>;
+  /** Resolves true when signed in; when not, opens sign-in only if `prompt`. */
+  ensureSignedIn(prompt: boolean): Promise<boolean>;
   openCheckin(trigger: CheckinTrigger): void;
   focusCheckin(): void;
 }
@@ -45,6 +46,8 @@ export function createScheduler(deps: SchedulerDeps): Scheduler {
   let openTrigger: CheckinTrigger | null = null;
   // Whether the open window was saved or snoozed; closing it otherwise is a dismissal.
   let handledSinceOpen = false;
+  // Ask for sign-in once per blocked check-in, not on every tick.
+  let signInPrompted = false;
 
   async function process(event: ScheduleEvent): Promise<void> {
     const env = await deps.getEnvironment().catch(() => SAFE_ENV);
@@ -59,10 +62,13 @@ export function createScheduler(deps: SchedulerDeps): Scheduler {
       st.pending = d.trigger;
       return;
     }
-    if (!(await deps.ensureSignedIn())) {
+    const prompt = event !== 'tick' || !signInPrompted;
+    if (!(await deps.ensureSignedIn(prompt))) {
+      if (prompt) signInPrompted = true;
       st.pending = d.trigger;
       return;
     }
+    signInPrompted = false;
     st.pending = null;
     if (st.snoozedUntil && st.snoozedUntil.getTime() <= now.getTime()) st.snoozedUntil = null;
     st.windowOpen = true;

@@ -3,8 +3,10 @@ import { app, safeStorage } from 'electron';
 import fs from 'node:fs';
 import path from 'node:path';
 import config from '../../todi.config.json';
+import { classifySession } from './auth-state';
+import { bus } from './bus';
 import { createSecureStorage, type SecureStorage } from './session';
-import { showSignInWindow } from './windows';
+import { closeSignInWindow, showSignInWindow } from './windows';
 
 let storage: SecureStorage | null = null;
 let db: SupabaseClient | null = null;
@@ -27,16 +29,35 @@ export function getDb(): SupabaseClient {
   return db;
 }
 
-/** True if a usable session exists; otherwise opens the sign-in window and returns false. */
-export async function ensureSignedIn(): Promise<boolean> {
+/**
+ * True if the owner is signed in (including "signed in but offline right now").
+ * When signed out, opens the sign-in window if `prompt` is true, and returns false.
+ */
+export async function ensureSignedIn(prompt = true): Promise<boolean> {
+  let state;
   try {
-    const { data } = await getDb().auth.getSession();
-    if (data.session) return true;
+    state = classifySession(await getDb().auth.getSession());
   } catch {
-    // fall through to sign-in
+    state = 'offline' as const;
   }
-  showSignInWindow();
+  if (state !== 'signed-out') return true;
+  if (prompt) showSignInWindow();
   return false;
+}
+
+/** Keeps the tray and sign-in window in step with the real auth state. */
+export function watchAuth(): void {
+  getDb().auth.onAuthStateChange((event, session) => {
+    // Don't call back into supabase from inside this callback.
+    setTimeout(() => {
+      if (session && (event === 'SIGNED_IN' || event === 'TOKEN_REFRESHED' || event === 'INITIAL_SESSION')) {
+        closeSignInWindow();
+        bus.emit('todi:auth', true);
+      } else if (event === 'SIGNED_OUT') {
+        bus.emit('todi:auth', false);
+      }
+    }, 0);
+  });
 }
 
 export type SignInResult = { ok: true } | { ok: false; message: string };
@@ -57,9 +78,4 @@ export async function signIn(email: string, password: string): Promise<SignInRes
 /** Local sign-out: supabase-js removes the stored session without a network call. */
 export async function signOut(): Promise<void> {
   await getDb().auth.signOut({ scope: 'local' });
-}
-
-export async function isSignedIn(): Promise<boolean> {
-  const { data } = await getDb().auth.getSession();
-  return data.session !== null;
 }

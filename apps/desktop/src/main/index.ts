@@ -5,7 +5,7 @@ import { bus } from './bus';
 import { getEnvironment } from './environment';
 import { registerAuthIpc, registerCheckinIpc } from './ipc';
 import { createScheduler } from './scheduler';
-import { ensureSignedIn, getDb, signOut } from './supabase';
+import { ensureSignedIn, getDb, signOut, watchAuth } from './supabase';
 import { buildTrayMenu } from './tray';
 import { focusCheckinWindow, setQuitting, showCheckinWindow, showMainWindow } from './windows';
 
@@ -82,14 +82,16 @@ if (!app.requestSingleInstanceLock()) {
     scheduler.resume();
     setTrayState({ paused: false });
   });
-  bus.on('todi:signed-in', () => {
-    setTrayState({ signedIn: true });
-    void loadSettings().then(() => scheduler.handle('tick'));
+  bus.on('todi:auth', (signedIn: boolean) => {
+    const wasSignedIn = trayState.signedIn;
+    setTrayState({ signedIn });
+    // Just signed in: load settings and open anything that was waiting.
+    if (signedIn && !wasSignedIn) void loadSettings().then(() => scheduler.handle('tick'));
   });
   bus.on('todi:sign-out', () => {
     void signOut().finally(() => {
       setTrayState({ signedIn: false });
-      void ensureSignedIn();
+      void ensureSignedIn(true);
     });
   });
 
@@ -99,6 +101,7 @@ if (!app.requestSingleInstanceLock()) {
     tray.setToolTip('Todi');
     tray.on('click', () => showMainWindow());
     registerAuthIpc();
+    watchAuth();
     registerCheckinIpc({
       scheduler,
       currentTrigger: () => currentTrigger,
@@ -113,7 +116,7 @@ if (!app.requestSingleInstanceLock()) {
     const fromLogin = process.argv.includes('--from-login');
     if (!fromLogin) showMainWindow();
 
-    const signedIn = await ensureSignedIn();
+    const signedIn = await ensureSignedIn(true);
     setTrayState({ signedIn });
     if (signedIn) await loadSettings();
 
