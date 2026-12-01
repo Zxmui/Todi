@@ -19,3 +19,7 @@ bin-release/
 
 # Node
 node_modules/
+
+# Build output
+dist/
+release/
