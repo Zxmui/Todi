@@ -9,8 +9,17 @@ describe('saveCheckin', () => {
     const { db, calls } = fakeDb({ data: row, status: 201 });
     const saved = await saveCheckin(db, { trigger: 'login', text: '  hello \n' });
     expect(calls[0]).toEqual({ method: 'from', args: ['checkins'] });
-    expect(calls.find((c) => c.method === 'insert')?.args[0]).toEqual({ trigger: 'login', text: 'hello' });
+    expect(calls.find((c) => c.method === 'insert')?.args[0]).toEqual({ trigger: 'login', text: 'hello', music_started: false });
     expect(saved).toEqual({ id: 'c1', createdAt: '2026-12-01T12:00:00Z', trigger: 'login', text: 'hello' });
+  });
+
+  it('sends music_started true when given, false by default', async () => {
+    const a = fakeDb({ data: row, status: 201 });
+    await saveCheckin(a.db, { trigger: 'login', text: 'hi', musicStarted: true });
+    expect((a.calls.find((c) => c.method === 'insert')?.args[0] as Record<string, unknown>).music_started).toBe(true);
+    const b = fakeDb({ data: row, status: 201 });
+    await saveCheckin(b.db, { trigger: 'login', text: 'hi' });
+    expect((b.calls.find((c) => c.method === 'insert')?.args[0] as Record<string, unknown>).music_started).toBe(false);
   });
 
   it('rejects blank with invalid and makes no call', async () => {
@@ -60,12 +69,37 @@ describe('listCheckins', () => {
 describe('settings', () => {
   it('getSettings returns defaults when no row', async () => {
     const { db } = fakeDb({ data: null });
-    expect(await getSettings(db)).toEqual({ checkinIntervalMinutes: 180 });
+    expect(await getSettings(db)).toEqual({ checkinIntervalMinutes: 180, musicEnabled: true, spotifyPlaylistUri: null, spotifyPlaylistName: null });
   });
 
-  it('getSettings maps the stored interval', async () => {
-    const { db } = fakeDb({ data: { checkin_interval_minutes: 60 } });
-    expect(await getSettings(db)).toEqual({ checkinIntervalMinutes: 60 });
+  it('getSettings maps the stored fields', async () => {
+    const { db } = fakeDb({
+      data: { checkin_interval_minutes: 60, music_enabled: false, spotify_playlist_uri: 'spotify:playlist:37i9dQZF1DX8NTLI2TtZa6', spotify_playlist_name: 'Focus' },
+    });
+    expect(await getSettings(db)).toEqual({
+      checkinIntervalMinutes: 60,
+      musicEnabled: false,
+      spotifyPlaylistUri: 'spotify:playlist:37i9dQZF1DX8NTLI2TtZa6',
+      spotifyPlaylistName: 'Focus',
+    });
+  });
+
+  it('updateSettings writes only the given fields', async () => {
+    const { db, calls } = fakeDb({ data: { checkin_interval_minutes: 180, music_enabled: false, spotify_playlist_uri: null, spotify_playlist_name: null } });
+    await updateSettings(db, { musicEnabled: false });
+    const values = calls.find((c) => c.method === 'upsert')?.args[0] as Record<string, unknown>;
+    expect(values.music_enabled).toBe(false);
+    expect(values).not.toHaveProperty('checkin_interval_minutes');
+    expect(values).not.toHaveProperty('spotify_playlist_uri');
+  });
+
+  it('updateSettings normalises a playlist link and rejects an album link', async () => {
+    const { db, calls } = fakeDb({ data: { checkin_interval_minutes: 180, music_enabled: true, spotify_playlist_uri: 'spotify:playlist:37i9dQZF1DX8NTLI2TtZa6', spotify_playlist_name: 'F' } });
+    await updateSettings(db, { spotifyPlaylistUri: 'https://open.spotify.com/playlist/37i9dQZF1DX8NTLI2TtZa6?si=1', spotifyPlaylistName: 'F' });
+    expect((calls.find((c) => c.method === 'upsert')?.args[0] as Record<string, unknown>).spotify_playlist_uri).toBe('spotify:playlist:37i9dQZF1DX8NTLI2TtZa6');
+    const other = fakeDb({ data: null });
+    await expect(updateSettings(other.db, { spotifyPlaylistUri: 'https://open.spotify.com/album/1A2GTWGtFfWp7KSQTwWOyo' })).rejects.toMatchObject({ kind: 'invalid' });
+    expect(other.calls).toHaveLength(0);
   });
 
   it('updateSettings rejects 29 with invalid', async () => {
@@ -75,8 +109,8 @@ describe('settings', () => {
   });
 
   it('updateSettings upserts and returns the saved settings', async () => {
-    const { db, calls } = fakeDb({ data: { checkin_interval_minutes: 120 } });
-    expect(await updateSettings(db, { checkinIntervalMinutes: 120 })).toEqual({ checkinIntervalMinutes: 120 });
+    const { db, calls } = fakeDb({ data: { checkin_interval_minutes: 120, music_enabled: true, spotify_playlist_uri: null, spotify_playlist_name: null } });
+    expect(await updateSettings(db, { checkinIntervalMinutes: 120 })).toEqual({ checkinIntervalMinutes: 120, musicEnabled: true, spotifyPlaylistUri: null, spotifyPlaylistName: null });
     expect(calls.find((c) => c.method === 'upsert')?.args[0]).toMatchObject({ checkin_interval_minutes: 120 });
   });
 });

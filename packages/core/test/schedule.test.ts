@@ -108,6 +108,6 @@ describe('decide', () => {
   });
 
   it('custom interval 60 min: tick at 60 min opens', () => {
-    expect(decide(base({ lastSavedAt: minsAgo(60) }), 'tick', env, now, { checkinIntervalMinutes: 60 })).toEqual({ action: 'open', trigger: 'interval' });
+    expect(decide(base({ lastSavedAt: minsAgo(60) }), 'tick', env, now, { ...settings, checkinIntervalMinutes: 60 })).toEqual({ action: 'open', trigger: 'interval' });
   });
 });

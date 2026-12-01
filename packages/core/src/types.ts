@@ -9,8 +9,16 @@ export interface Checkin {
 
 export interface Settings {
   checkinIntervalMinutes: number;
+  musicEnabled: boolean;
+  spotifyPlaylistUri: string | null;
+  spotifyPlaylistName: string | null;
 }
 
-export const DEFAULT_SETTINGS: Settings = { checkinIntervalMinutes: 180 };
+export const DEFAULT_SETTINGS: Settings = {
+  checkinIntervalMinutes: 180,
+  musicEnabled: true,
+  spotifyPlaylistUri: null,
+  spotifyPlaylistName: null,
+};
 
 export const CHECKIN_MAX_LENGTH = 20000;
