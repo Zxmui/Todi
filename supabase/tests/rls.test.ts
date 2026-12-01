@@ -1,31 +1,11 @@
-import { randomUUID } from 'node:crypto';
-import pg from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { asRole, asUser, createUsers, pool } from './helpers';
 
-const pool = new pg.Pool({ connectionString: process.env.TODI_TEST_PG });
-const A = randomUUID();
-const B = randomUUID();
-
-async function asRole(role: 'authenticated' | 'anon', sub: string | null, sql: string, params: unknown[] = []) {
-  const c = await pool.connect();
-  try {
-    await c.query('begin');
-    await c.query(`set local role ${role}`);
-    if (sub) await c.query(`select set_config('request.jwt.claim.sub', $1, true)`, [sub]);
-    const r = await c.query(sql, params);
-    await c.query('commit');
-    return r;
-  } catch (e) {
-    await c.query('rollback');
-    throw e;
-  } finally {
-    c.release();
-  }
-}
-const asUser = (id: string, sql: string, params: unknown[] = []) => asRole('authenticated', id, sql, params);
+let A = '';
+let B = '';
 
 beforeAll(async () => {
-  await pool.query('insert into auth.users (id) values ($1), ($2)', [A, B]);
+  [A, B] = (await createUsers(2)) as [string, string];
 });
 afterAll(async () => {
   await pool.end();
