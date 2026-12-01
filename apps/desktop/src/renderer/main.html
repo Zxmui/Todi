@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self'; script-src 'self'" />
+    <title>Todi</title>
+    <link rel="stylesheet" href="styles.css" />
+  </head>
+  <body>
+    <main class="main">
+      <h1>Todi</h1>
+      <button id="checkin-now" class="primary">Check in now</button>
+      <section>
+        <h2>Recent check-ins</h2>
+        <ul id="checkins" class="checkins"></ul>
+      </section>
+      <section>
+        <h2>Settings</h2>
+        <label>Check in every <input id="interval" type="number" min="30" max="1440" step="15" /> minutes</label>
+        <div class="row"><button id="pause">Pause for 1 hour</button><button id="resume" hidden>Resume Todi</button></div>
+        <p id="settings-status" class="status" role="status"></p>
+      </section>
+    </main>
+    <script src="main.js"></script>
+  </body>
+</html>

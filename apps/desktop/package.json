@@ -1,0 +1,24 @@
+{
+  "name": "@todi/desktop",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Todi — your personal agent",
+  "author": "Todi",
+  "main": "dist/main/index.js",
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "start": "npm run build && electron .",
+    "dist:win": "npm run build && electron-builder --win --publish never"
+  },
+  "dependencies": {
+    "@todi/core": "*",
+    "get-windows": "^9.2.0"
+  },
+  "devDependencies": {
+    "electron": "^45.5.0",
+    "electron-builder": "^26.18.0",
+    "esbuild": "^0.25.0",
+    "jsdom": "^26.0.0",
+    "yaml": "^2.8.0"
+  }
+}

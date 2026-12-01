@@ -9,9 +9,10 @@
     "test": "vitest run",
     "test:db": "bash scripts/test-db.sh",
     "build": "npm run build --workspaces --if-present",
-    "typecheck": "tsc -p packages/core --noEmit"
+    "typecheck": "tsc -p packages/core --noEmit && tsc -p apps/desktop --noEmit"
   },
   "devDependencies": {
+    "@types/node": "^26.6.11",
     "@types/pg": "^8.23.1",
     "pg": "^8.23.1",
     "typescript": "^7.0.2",
