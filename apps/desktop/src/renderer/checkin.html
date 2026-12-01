@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self'; script-src 'self'" />
+    <title>Quick check-in</title>
+    <link rel="stylesheet" href="styles.css" />
+  </head>
+  <body>
+    <div class="checkin">
+      <form id="form">
+        <h1>Quick check-in</h1>
+        <p id="greeting" class="subtle"></p>
+        <label for="text">What's on your mind?</label>
+        <textarea id="text" rows="7" maxlength="20000"></textarea>
+        <p id="status" class="status error" role="alert"></p>
+        <div class="row">
+          <button id="snooze" type="button">Snooze 30 min</button>
+          <button id="save" class="primary" type="submit" disabled>Save</button>
+        </div>
+      </form>
+      <section id="crisis" hidden>
+        <p id="crisis-body"></p>
+        <p><a id="crisis-link" href="#"></a></p>
+        <div class="row"><button id="crisis-close" type="button">Close</button></div>
+      </section>
+    </div>
+    <script src="checkin.js"></script>
+  </body>
+</html>

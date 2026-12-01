@@ -1,4 +1,4 @@
-import { BrowserWindow, shell } from 'electron';
+import { BrowserWindow } from 'electron';
 import path from 'node:path';
 
 const RENDERER = path.join(__dirname, '..', 'renderer');
@@ -64,8 +64,37 @@ export function closeSignInWindow(): void {
   signInWindow = null;
 }
 
+let checkinWindow: BrowserWindow | null = null;
+
+export function showCheckinWindow(trigger: string, onClosed: () => void): BrowserWindow {
+  if (checkinWindow && !checkinWindow.isDestroyed()) {
+    checkinWindow.focus();
+    return checkinWindow;
+  }
+  checkinWindow = secureWindow(
+    { width: 420, height: 360, resizable: false, minimizable: false, maximizable: false, alwaysOnTop: true, center: true, title: 'Quick check-in' },
+    'checkin.html',
+    { trigger },
+  );
+  checkinWindow.on('closed', () => {
+    checkinWindow = null;
+    onClosed();
+  });
+  return checkinWindow;
+}
+
+export function focusCheckinWindow(): void {
+  if (checkinWindow && !checkinWindow.isDestroyed()) {
+    checkinWindow.show();
+    checkinWindow.focus();
+  }
+}
+
+export function closeCheckinWindow(): void {
+  if (checkinWindow && !checkinWindow.isDestroyed()) checkinWindow.close();
+}
+
 export function getMainWindow(): BrowserWindow | null {
   return mainWindow && !mainWindow.isDestroyed() ? mainWindow : null;
 }
 
-export { shell };

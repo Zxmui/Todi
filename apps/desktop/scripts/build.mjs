@@ -16,7 +16,7 @@ const rendererSrc = path.join(src, 'renderer');
 const rendererOut = path.join(dist, 'renderer');
 mkdirSync(rendererOut, { recursive: true });
 const files = readdirSync(rendererSrc);
-const entries = files.filter((f) => f.endsWith('.ts') && !f.endsWith('.d.ts')).map((f) => path.join(rendererSrc, f));
+const entries = files.filter((f) => f.endsWith('.ts') && !f.endsWith('.d.ts') && !f.endsWith('-view.ts')).map((f) => path.join(rendererSrc, f));
 await build({ ...common, entryPoints: entries, outdir: rendererOut, platform: 'browser', format: 'iife', target: 'chrome130' });
 for (const f of files.filter((f) => f.endsWith('.html') || f.endsWith('.css'))) cpSync(path.join(rendererSrc, f), path.join(rendererOut, f));
 console.log('built', path.relative(process.cwd(), dist));

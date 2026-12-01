@@ -1,18 +1,23 @@
-import { app, Menu, nativeImage, Tray } from 'electron';
+import { DEFAULT_SETTINGS, getSettings, type CheckinTrigger, type Settings } from '@todi/core';
+import { app, Menu, nativeImage, powerMonitor, Tray } from 'electron';
 import path from 'node:path';
-import { registerAuthIpc } from './ipc';
-import { ensureSignedIn, signOut } from './supabase';
 import { bus } from './bus';
+import { getEnvironment } from './environment';
+import { registerAuthIpc, registerCheckinIpc } from './ipc';
+import { createScheduler } from './scheduler';
+import { ensureSignedIn, getDb, signOut } from './supabase';
 import { buildTrayMenu } from './tray';
-import { setQuitting, showMainWindow } from './windows';
+import { focusCheckinWindow, setQuitting, showCheckinWindow, showMainWindow } from './windows';
 
 let tray: Tray | null = null;
-const state = { paused: false, signedIn: false };
+const trayState = { paused: false, signedIn: false };
+let settings: Settings = { ...DEFAULT_SETTINGS };
+let currentTrigger: CheckinTrigger = 'manual';
 
-export function refreshTray(): void {
+function refreshTray(): void {
   tray?.setContextMenu(
     Menu.buildFromTemplate(
-      buildTrayMenu(state, {
+      buildTrayMenu(trayState, {
         checkInNow: () => bus.emit('todi:check-in-now'),
         openTodi: () => showMainWindow(),
         pause: (minutes) => bus.emit('todi:pause', minutes),
@@ -27,10 +32,30 @@ export function refreshTray(): void {
   );
 }
 
-export function setTrayState(patch: Partial<typeof state>): void {
-  Object.assign(state, patch);
+function setTrayState(patch: Partial<typeof trayState>): void {
+  Object.assign(trayState, patch);
   refreshTray();
 }
+
+async function loadSettings(): Promise<void> {
+  try {
+    settings = await getSettings(getDb());
+  } catch {
+    // keep the last known settings
+  }
+}
+
+const scheduler = createScheduler({
+  now: () => new Date(),
+  getEnvironment,
+  getSettings: async () => settings,
+  ensureSignedIn,
+  openCheckin: (trigger) => {
+    currentTrigger = trigger;
+    showCheckinWindow(trigger, () => scheduler.onClosed());
+  },
+  focusCheckin: () => focusCheckinWindow(),
+});
 
 if (!app.requestSingleInstanceLock()) {
   app.quit();
@@ -41,7 +66,26 @@ if (!app.requestSingleInstanceLock()) {
     /* stay in the tray */
   });
   app.on('before-quit', () => setQuitting());
-  bus.on('todi:signed-in', () => setTrayState({ signedIn: true }));
+
+  bus.on('todi:check-in-now', () => void scheduler.handle('manual'));
+  bus.on('todi:pause', (minutes: number | null) => {
+    scheduler.pause(minutes);
+    setTrayState({ paused: true });
+    if (minutes !== null) {
+      setTimeout(() => {
+        const until = scheduler.state().pausedUntil;
+        if (!until || until.getTime() <= Date.now()) setTrayState({ paused: false });
+      }, minutes * 60_000 + 1000);
+    }
+  });
+  bus.on('todi:resume', () => {
+    scheduler.resume();
+    setTrayState({ paused: false });
+  });
+  bus.on('todi:signed-in', () => {
+    setTrayState({ signedIn: true });
+    void loadSettings().then(() => scheduler.handle('tick'));
+  });
   bus.on('todi:sign-out', () => {
     void signOut().finally(() => {
       setTrayState({ signedIn: false });
@@ -49,17 +93,33 @@ if (!app.requestSingleInstanceLock()) {
     });
   });
 
-  void app.whenReady().then(() => {
+  void app.whenReady().then(async () => {
     if (app.isPackaged) app.setLoginItemSettings({ openAtLogin: true, args: ['--from-login'] });
-    const icon = nativeImage.createFromPath(path.join(__dirname, '..', '..', 'assets', 'tray.png'));
-    tray = new Tray(icon);
+    tray = new Tray(nativeImage.createFromPath(path.join(__dirname, '..', '..', 'assets', 'tray.png')));
     tray.setToolTip('Todi');
     tray.on('click', () => showMainWindow());
     registerAuthIpc();
+    registerCheckinIpc({
+      scheduler,
+      currentTrigger: () => currentTrigger,
+      onSettings: (s) => (settings = s),
+      isPaused: () => {
+        const until = scheduler.state().pausedUntil;
+        return until !== null && until.getTime() > Date.now();
+      },
+    });
     refreshTray();
-    void ensureSignedIn().then((ok) => setTrayState({ signedIn: ok }));
+
     const fromLogin = process.argv.includes('--from-login');
     if (!fromLogin) showMainWindow();
-    bus.emit('todi:ready', { fromLogin });
+
+    const signedIn = await ensureSignedIn();
+    setTrayState({ signedIn });
+    if (signedIn) await loadSettings();
+
+    powerMonitor.on('unlock-screen', () => void scheduler.handle('unlock'));
+    powerMonitor.on('resume', () => void scheduler.handle('resume'));
+    setInterval(() => void scheduler.handle('tick'), 60_000);
+    if (fromLogin) void scheduler.handle('login');
   });
 }

@@ -5,7 +5,6 @@ export type SaveResult = { ok: true; crisis: boolean } | { ok: false; message: s
 /** The only bridge between Todi's pages and the main process. */
 export interface TodiApi {
   signIn(email: string, password: string): Promise<{ ok: true } | { ok: false; message: string }>;
-  checkinContext(): Promise<{ trigger: string }>;
   saveCheckin(text: string): Promise<SaveResult>;
   snooze(): void;
   close(): void;

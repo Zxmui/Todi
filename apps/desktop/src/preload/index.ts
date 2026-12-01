@@ -3,7 +3,6 @@ import type { TodiApi } from './api';
 
 const api: TodiApi = {
   signIn: (email, password) => ipcRenderer.invoke('todi:sign-in', email, password),
-  checkinContext: () => ipcRenderer.invoke('todi:checkin-context'),
   saveCheckin: (text) => ipcRenderer.invoke('todi:save-checkin', text),
   snooze: () => ipcRenderer.send('todi:snooze'),
   close: () => ipcRenderer.send('todi:close-checkin'),
