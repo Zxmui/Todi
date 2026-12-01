@@ -47,6 +47,23 @@ export function showMainWindow(): BrowserWindow {
   return mainWindow;
 }
 
+let signInWindow: BrowserWindow | null = null;
+
+export function showSignInWindow(): BrowserWindow {
+  if (signInWindow && !signInWindow.isDestroyed()) {
+    signInWindow.show();
+    signInWindow.focus();
+    return signInWindow;
+  }
+  signInWindow = secureWindow({ width: 380, height: 360, resizable: false, title: 'Sign in to Todi' }, 'signin.html');
+  return signInWindow;
+}
+
+export function closeSignInWindow(): void {
+  if (signInWindow && !signInWindow.isDestroyed()) signInWindow.close();
+  signInWindow = null;
+}
+
 export function getMainWindow(): BrowserWindow | null {
   return mainWindow && !mainWindow.isDestroyed() ? mainWindow : null;
 }

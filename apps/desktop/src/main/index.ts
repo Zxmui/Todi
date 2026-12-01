@@ -1,5 +1,8 @@
 import { app, Menu, nativeImage, Tray } from 'electron';
 import path from 'node:path';
+import { registerAuthIpc } from './ipc';
+import { ensureSignedIn, signOut } from './supabase';
+import { bus } from './bus';
 import { buildTrayMenu } from './tray';
 import { setQuitting, showMainWindow } from './windows';
 
@@ -10,11 +13,11 @@ export function refreshTray(): void {
   tray?.setContextMenu(
     Menu.buildFromTemplate(
       buildTrayMenu(state, {
-        checkInNow: () => app.emit('todi:check-in-now'),
+        checkInNow: () => bus.emit('todi:check-in-now'),
         openTodi: () => showMainWindow(),
-        pause: (minutes) => app.emit('todi:pause', minutes),
-        resume: () => app.emit('todi:resume'),
-        signOut: () => app.emit('todi:sign-out'),
+        pause: (minutes) => bus.emit('todi:pause', minutes),
+        resume: () => bus.emit('todi:resume'),
+        signOut: () => bus.emit('todi:sign-out'),
         quit: () => {
           setQuitting();
           app.quit();
@@ -38,6 +41,13 @@ if (!app.requestSingleInstanceLock()) {
     /* stay in the tray */
   });
   app.on('before-quit', () => setQuitting());
+  bus.on('todi:signed-in', () => setTrayState({ signedIn: true }));
+  bus.on('todi:sign-out', () => {
+    void signOut().finally(() => {
+      setTrayState({ signedIn: false });
+      void ensureSignedIn();
+    });
+  });
 
   void app.whenReady().then(() => {
     if (app.isPackaged) app.setLoginItemSettings({ openAtLogin: true, args: ['--from-login'] });
@@ -45,9 +55,11 @@ if (!app.requestSingleInstanceLock()) {
     tray = new Tray(icon);
     tray.setToolTip('Todi');
     tray.on('click', () => showMainWindow());
+    registerAuthIpc();
     refreshTray();
+    void ensureSignedIn().then((ok) => setTrayState({ signedIn: ok }));
     const fromLogin = process.argv.includes('--from-login');
     if (!fromLogin) showMainWindow();
-    app.emit('todi:ready', { fromLogin });
+    bus.emit('todi:ready', { fromLogin });
   });
 }

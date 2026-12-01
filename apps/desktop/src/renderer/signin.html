@@ -1,0 +1,19 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self'; script-src 'self'" />
+    <title>Sign in to Todi</title>
+    <link rel="stylesheet" href="styles.css" />
+  </head>
+  <body>
+    <form id="signin" class="signin">
+      <h1>Sign in to Todi</h1>
+      <label>Email<br /><input id="email" type="email" autocomplete="username" required style="width: 100%" /></label>
+      <label>Password<br /><input id="password" type="password" autocomplete="current-password" required style="width: 100%" /></label>
+      <p id="error" class="status error" role="alert"></p>
+      <div class="row"><button id="submit" class="primary" type="submit">Sign in</button></div>
+    </form>
+    <script src="signin.js"></script>
+  </body>
+</html>
