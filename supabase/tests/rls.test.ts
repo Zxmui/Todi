@@ -54,6 +54,12 @@ describe('checkins RLS', () => {
     await expect(asUser(A, `insert into checkins (trigger, text) values ('login', '   ')`)).rejects.toMatchObject({ code: '23514' });
   });
 
+  it('text of only tabs and newlines rejected; text with surrounding newlines accepted', async () => {
+    const ins = `insert into checkins (trigger, text) values ('manual', $1)`;
+    await expect(asUser(A, ins, ['\n\t \r\n'])).rejects.toMatchObject({ code: '23514' });
+    await expect(asUser(A, ins, ['\n  feeling ok\n'])).resolves.toBeDefined();
+  });
+
   it('20001 chars rejected, 20000 accepted', async () => {
     const ins = `insert into checkins (trigger, text) values ('manual', $1)`;
     await expect(asUser(A, ins, ['x'.repeat(20001)])).rejects.toMatchObject({ code: '23514' });
