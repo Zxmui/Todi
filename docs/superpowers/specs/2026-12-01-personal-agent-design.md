@@ -140,6 +140,11 @@ Screenshots are **not stored** by default; only the short text summary is.
 - **Tray icon** with menu: Check in now, Ask Todi to do something…, Pause
   Todi (1h / until I resume), Settings, Quit.
 - **Starts at Windows sign-in** (login item).
+- **Desktop and Start menu shortcuts**, created by the installer (owner
+  request). Opening the shortcut shows Todi's main window (chat, "Ask Todi
+  to do something", check in now, settings); if Todi is already running in
+  the tray, it brings that window forward instead of starting a second
+  copy.
 - **Wellness check-in window**: small, calm, centred window.
   - Opens at sign-in, on unlock, and on wake from sleep ("every time I open
     the computer"), unless a check-in was saved in the last 30 minutes;
