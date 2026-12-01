@@ -67,7 +67,9 @@ music on Spotify.
   (administrator) windows such as Task Manager or installers. Todi can see
   them but not control them, and must say so rather than fail silently.
 - **Spotify:** playback control through the Spotify Web API requires
-  Premium (owner has it) and a one-time OAuth sign-in.
+  Premium (owner has it), a Spotify developer app the owner creates (it
+  starts in development mode, which allows the owner's own account), and a
+  one-time sign-in.
 - **Secrets:** never committed. The Supabase secret key is server-side only
   (Vercel env / Supabase Edge Functions), never shipped in the desktop app
   or browser bundle.
@@ -130,8 +132,6 @@ Screenshots are **not stored** by default; only the short text summary is.
   memories and check-ins.
 - Pages to read past check-ins, briefs, notes and tasks, and to change
   settings.
-- Hosts the **Spotify OAuth callback** and stores Spotify tokens
-  server-side (encrypted, owner-only).
 - Hosts the server routes the desktop app calls for model access, so the
   AI Gateway key never lives on the PC.
 
@@ -186,17 +186,47 @@ summaries, recent check-ins (themes only, gently phrased), and relevant
 memories. Short: about 5–8 bullet points. Stored in `briefs`; the desktop
 app shows it.
 
-**5. Spotify**
+**5. Spotify (desktop app, no server)** — revised 2026-12-01, owner picked
+approach B below.
 
-- One-time "Connect Spotify" in web app settings (OAuth, scopes:
-  `user-modify-playback-state`, `user-read-playback-state`).
-- On check-in, the desktop app asks the web app's server route to start
-  playback of the chosen playlist on the PC's Spotify device. If no active
-  device is found, it launches the Spotify desktop app and retries.
-- **Default playlist:** chosen by the builder by searching Spotify for a
-  well-followed binaural-beats focus playlist; saved in `settings`, and the
-  owner can swap it.
-- Volume: Todi does not change volume.
+| | Approach | Trade-off |
+|---|---|---|
+| A | Web app on Vercel holds the Spotify login and a "play" route the desktop app calls | Keeps Spotify tokens off the PC and builds the web app shell early, but needs Vercel secrets set by the owner, a server that must be up, and re-enabling Vercel deploys before any music plays |
+| **B** | **Desktop app signs in to Spotify itself and calls the Spotify Web API directly** | **Chosen.** Spotify's recommended desktop sign-in (Authorization Code with PKCE) needs no secret; nothing to deploy. Music control only exists in the desktop app, which is where check-ins happen |
+
+- **Spotify developer app:** the owner creates one at
+  developer.spotify.com (Web API), with redirect URI
+  `http://127.0.0.1:43821/callback`. Its **Client ID** is public (PKCE has
+  no client secret) and is committed in `apps/desktop/todi.config.json`.
+- **Connect:** a "Connect Spotify" button in the desktop main window's
+  settings opens Spotify's consent page in the default browser (scopes
+  `user-modify-playback-state user-read-playback-state`). Todi listens once
+  on `127.0.0.1:43821` for the redirect, checks `state`, exchanges the code
+  with the PKCE verifier, and gives up after 5 minutes. "Disconnect
+  Spotify" forgets the tokens.
+- **Tokens** (access + refresh) are stored only on the PC, encrypted with
+  Electron `safeStorage` like the Todi session, never in Supabase. Refresh
+  tokens are rotated as Spotify returns new ones; a revoked refresh token
+  shows "Reconnect Spotify" in settings.
+- **On check-in open**, if music is enabled and Spotify is connected:
+  1. Find a device: this PC's Spotify app (device type `Computer`), else
+     the currently active device.
+  2. If none, launch the Spotify desktop app (`spotify:` link) and look
+     again for up to 15 seconds.
+  3. Start the playlist on that device. Todi does not change volume.
+  - The check-in window shows "♪ {playlist name}" with a **Stop** button
+    (pauses playback). Music keeps playing after Save until stopped.
+  - Music never blocks or delays the check-in: any failure (Spotify not
+    installed, offline, no Premium, no device) shows a quiet one-line note
+    ("Music couldn't start") and the check-in works as normal.
+  - `checkins.music_started` records whether playback started.
+- **Default playlist:** on first connect, Todi searches Spotify playlists
+  for "binaural beats focus" and picks the first result not owned by
+  Spotify itself (new developer apps can't use Spotify's own editorial
+  playlists). Its URI and name are saved in `settings`. The owner can paste
+  any Spotify playlist link in settings instead.
+- **Settings (Supabase):** `music_enabled` (default on),
+  `spotify_playlist_uri`, `spotify_playlist_name`. One more migration.
 
 ### Tone and safety rules for the model
 
@@ -222,6 +252,8 @@ A system prompt in `packages/core` that every model call uses:
 - Wellness check: every time the computer is opened and every few hours;
   a place to write what's on their mind; auto-play music on Spotify.
 - Spotify **Premium**; builder picks the playlist.
+- Spotify sign-in and playback live in the desktop app, not a web server
+  (approach B in Part 5).
 
 ## Calls made by Claude (owner may override)
 
