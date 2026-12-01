@@ -1,5 +1,5 @@
 import { contextBridge, ipcRenderer } from 'electron';
-import type { TodiApi } from './api';
+import type { MusicState, TodiApi } from './api';
 
 const api: TodiApi = {
   signIn: (email, password) => ipcRenderer.invoke('todi:sign-in', email, password),
@@ -14,6 +14,15 @@ const api: TodiApi = {
   pause: (minutes) => ipcRenderer.send('todi:pause', minutes),
   resume: () => ipcRenderer.send('todi:resume'),
   pauseState: () => ipcRenderer.invoke('todi:pause-state'),
+  spotifyStatus: () => ipcRenderer.invoke('todi:spotify-status'),
+  connectSpotify: () => ipcRenderer.invoke('todi:spotify-connect'),
+  disconnectSpotify: () => ipcRenderer.invoke('todi:spotify-disconnect'),
+  setPlaylistLink: (link) => ipcRenderer.invoke('todi:spotify-playlist', link),
+  setMusicEnabled: (on) => ipcRenderer.invoke('todi:music-enabled', on),
+  stopMusic: () => ipcRenderer.send('todi:music-stop'),
+  onMusicState: (cb) => {
+    ipcRenderer.on('todi:music-state', (_e, s: MusicState) => cb(s));
+  },
 };
 
 contextBridge.exposeInMainWorld('todi', api);

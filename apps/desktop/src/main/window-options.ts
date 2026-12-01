@@ -4,7 +4,7 @@ export const MAIN_WINDOW: BrowserWindowConstructorOptions = { width: 520, height
 
 export const CHECKIN_WINDOW: BrowserWindowConstructorOptions = {
   width: 420,
-  height: 360,
+  height: 400,
   resizable: false,
   minimizable: false,
   maximizable: false,

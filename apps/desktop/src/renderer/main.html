@@ -20,6 +20,20 @@
         <div class="row"><button id="pause">Pause for 1 hour</button><button id="resume" hidden>Resume Todi</button></div>
         <p id="settings-status" class="status" role="status"></p>
       </section>
+      <section>
+        <h2>Music</h2>
+        <label><input id="music-enabled" type="checkbox" /> Play music when a check-in opens</label>
+        <p id="spotify-status" class="subtle"></p>
+        <div class="row">
+          <button id="spotify-connect" type="button">Connect Spotify</button>
+          <button id="spotify-disconnect" type="button" hidden>Disconnect Spotify</button>
+        </div>
+        <div class="row">
+          <input id="playlist-link" type="text" placeholder="Paste a Spotify playlist link" class="grow" />
+          <button id="playlist-use" type="button">Use playlist</button>
+        </div>
+        <p id="music-message" class="status" role="status"></p>
+      </section>
     </main>
     <script src="main.js"></script>
   </body>

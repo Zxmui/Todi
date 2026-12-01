@@ -3,14 +3,20 @@ import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { CRISIS_MESSAGE } from '@todi/core';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import type { MusicState } from '../src/preload/api';
 import { mountCheckin, type CheckinApi } from '../src/renderer/checkin-view';
 
 const html = readFileSync(path.join(__dirname, '../src/renderer/checkin.html'), 'utf8');
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 const flush = () => new Promise((r) => setTimeout(r, 0));
 
+let musicListener: ((s: MusicState) => void) | null = null;
 function api(over: Partial<CheckinApi> = {}): CheckinApi {
   return {
+    stopMusic: vi.fn(),
+    onMusicState: vi.fn((cb: (s: MusicState) => void) => {
+      musicListener = cb;
+    }),
     saveCheckin: vi.fn(async () => ({ ok: true as const, crisis: false })),
     snooze: vi.fn(),
     close: vi.fn(),
@@ -92,6 +98,39 @@ describe('check-in window', () => {
     expect($('form').hidden).toBe(false);
     expect($<HTMLTextAreaElement>('text').value).toBe('I want to die');
     expect($('status').textContent).toBe("Couldn't save — check your connection. Your words are still here.");
+  });
+
+  it('playing shows ♪ name and Stop', () => {
+    mountCheckin(document, api(), new Date());
+    expect($('music').hidden).toBe(true);
+    musicListener!({ state: 'playing', name: 'Binaural Focus' });
+    expect($('music').hidden).toBe(false);
+    expect($('music-label').textContent).toBe('♪ Binaural Focus');
+    expect($('music-stop').hidden).toBe(false);
+    expect($('music-stop').textContent).toBe('Stop');
+  });
+
+  it('Stop calls stopMusic and hides the line', () => {
+    const a = api();
+    mountCheckin(document, a, new Date());
+    musicListener!({ state: 'playing', name: 'Binaural Focus' });
+    $('music-stop').click();
+    expect(a.stopMusic).toHaveBeenCalled();
+    expect($('music').hidden).toBe(true);
+  });
+
+  it("failed shows Music couldn't start", () => {
+    mountCheckin(document, api(), new Date());
+    musicListener!({ state: 'failed' });
+    expect($('music').hidden).toBe(false);
+    expect($('music-label').textContent).toBe("Music couldn't start");
+    expect($('music-stop').hidden).toBe(true);
+  });
+
+  it('off keeps the line hidden', () => {
+    mountCheckin(document, api(), new Date());
+    musicListener!({ state: 'off' });
+    expect($('music').hidden).toBe(true);
   });
 
   it('snooze calls snooze', () => {

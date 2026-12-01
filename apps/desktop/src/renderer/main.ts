@@ -1,4 +1,5 @@
 import type { TodiApi } from '../preload/api';
+import { mountMusicSettings } from './music-settings-view';
 
 declare global {
   interface Window { todi: TodiApi }
@@ -60,3 +61,4 @@ window.addEventListener('focus', () => void loadCheckins());
 
 void loadCheckins();
 void loadSettings();
+void mountMusicSettings(document, window.todi);

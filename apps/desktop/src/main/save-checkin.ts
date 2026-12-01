@@ -10,17 +10,18 @@ const MESSAGES: Record<TodiDataError['kind'], string> = {
 
 export interface SaveDeps {
   trigger: CheckinTrigger;
-  save(input: { trigger: CheckinTrigger; text: string }): Promise<unknown>;
+  save(input: { trigger: CheckinTrigger; text: string; musicStarted: boolean }): Promise<unknown>;
   onSaved(at: Date): void;
   onAuthError(): void;
   now(): Date;
+  musicStarted(): boolean;
 }
 
 /** Saves a check-in. Crisis detection is local, so it applies whether or not the save worked. */
 export async function handleSave(text: string, deps: SaveDeps): Promise<SaveResult> {
   const crisis = detectCrisis(text);
   try {
-    await deps.save({ trigger: deps.trigger, text });
+    await deps.save({ trigger: deps.trigger, text, musicStarted: deps.musicStarted() });
     deps.onSaved(deps.now());
     return { ok: true, crisis };
   } catch (e) {

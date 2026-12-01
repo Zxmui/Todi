@@ -36,6 +36,7 @@ export function registerCheckinIpc(deps: {
   currentTrigger(): CheckinTrigger;
   onSettings(s: Settings): void;
   isPaused(): boolean;
+  musicStarted(): boolean;
 }): void {
   ipcMain.handle('todi:save-checkin', async (_e, text: unknown) => {
     if (typeof text !== 'string') return { ok: false, crisis: false, message: 'Please write something before saving.' };
@@ -45,6 +46,7 @@ export function registerCheckinIpc(deps: {
       onSaved: (at) => deps.scheduler.onSaved(at),
       onAuthError: () => showSignInWindow(),
       now: () => new Date(),
+      musicStarted: () => deps.musicStarted(),
     });
   });
 

@@ -86,6 +86,15 @@ export function showCheckinWindow(trigger: string, onClosed: () => void): Browse
   return checkinWindow;
 }
 
+/** Sends to the check-in window once its page has loaded (no-op if it's gone). */
+export function sendToCheckinWindow(channel: string, payload: unknown): void {
+  const win = checkinWindow;
+  if (!win || win.isDestroyed()) return;
+  const wc = win.webContents;
+  if (wc.isLoading()) wc.once('did-finish-load', () => !win.isDestroyed() && wc.send(channel, payload));
+  else wc.send(channel, payload);
+}
+
 export function focusCheckinWindow(): void {
   if (checkinWindow && !checkinWindow.isDestroyed()) {
     checkinWindow.show();

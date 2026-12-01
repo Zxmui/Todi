@@ -6,6 +6,7 @@ import { getEnvironment } from './environment';
 import { registerAuthIpc, registerCheckinIpc } from './ipc';
 import { shouldRegisterLoginItem } from './login-item';
 import { createScheduler } from './scheduler';
+import { setUpSpotify } from './spotify';
 import { ensureSignedIn, getDb, signOut, watchAuth } from './supabase';
 import { buildTrayMenu } from './tray';
 import { focusCheckinWindow, setQuitting, showCheckinWindow, showMainWindow } from './windows';
@@ -14,6 +15,7 @@ let tray: Tray | null = null;
 const trayState = { paused: false, signedIn: false };
 let settings: Settings = { ...DEFAULT_SETTINGS };
 let currentTrigger: CheckinTrigger = 'manual';
+let music: ReturnType<typeof setUpSpotify> | null = null;
 
 function refreshTray(): void {
   tray?.setContextMenu(
@@ -54,6 +56,7 @@ const scheduler = createScheduler({
   openCheckin: (trigger) => {
     currentTrigger = trigger;
     showCheckinWindow(trigger, () => scheduler.onClosed());
+    music?.onCheckinOpened();
   },
   focusCheckin: () => focusCheckinWindow(),
 });
@@ -110,11 +113,13 @@ if (!app.requestSingleInstanceLock()) {
       scheduler,
       currentTrigger: () => currentTrigger,
       onSettings: (s) => (settings = s),
+      musicStarted: () => music?.musicStarted() ?? false,
       isPaused: () => {
         const until = scheduler.state().pausedUntil;
         return until !== null && until.getTime() > Date.now();
       },
     });
+    music = setUpSpotify({ getSettings: () => settings, onSettings: (s) => (settings = s) });
     refreshTray();
 
     const fromLogin = process.argv.includes('--from-login');

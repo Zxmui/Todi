@@ -1,7 +1,7 @@
 import { CRISIS_MESSAGE } from '@todi/core';
 import type { TodiApi } from '../preload/api';
 
-export type CheckinApi = Pick<TodiApi, 'saveCheckin' | 'snooze' | 'close' | 'openHelpline'>;
+export type CheckinApi = Pick<TodiApi, 'saveCheckin' | 'snooze' | 'close' | 'openHelpline' | 'stopMusic' | 'onMusicState'>;
 
 export function mountCheckin(doc: Document, api: CheckinApi, now: Date): void {
   const $ = <T extends HTMLElement>(id: string) => doc.getElementById(id) as T;
@@ -50,5 +50,18 @@ export function mountCheckin(doc: Document, api: CheckinApi, now: Date): void {
     api.openHelpline();
   });
   $('crisis-close').addEventListener('click', () => api.close());
+
+  const music = $('music');
+  const musicLabel = $('music-label');
+  const musicStop = $<HTMLButtonElement>('music-stop');
+  api.onMusicState((m) => {
+    music.hidden = m.state === 'off';
+    musicStop.hidden = m.state !== 'playing';
+    musicLabel.textContent = m.state === 'playing' ? `♪ ${m.name}` : m.state === 'failed' ? "Music couldn't start" : '';
+  });
+  musicStop.addEventListener('click', () => {
+    api.stopMusic();
+    music.hidden = true;
+  });
   text.focus();
 }

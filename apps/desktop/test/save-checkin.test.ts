@@ -4,15 +4,21 @@ import { handleSave } from '../src/main/save-checkin';
 
 const at = new Date('2026-12-01T12:00:00Z');
 function deps(save: () => Promise<unknown>) {
-  return { trigger: 'login' as const, save: vi.fn(save), onSaved: vi.fn(), onAuthError: vi.fn(), now: () => at };
+  return { trigger: 'login' as const, save: vi.fn(save), onSaved: vi.fn(), onAuthError: vi.fn(), now: () => at, musicStarted: () => false };
 }
 
 describe('handleSave', () => {
   it('saves with the open trigger and reports no crisis', async () => {
     const d = deps(async () => ({}));
     expect(await handleSave('tired but ok', d)).toEqual({ ok: true, crisis: false });
-    expect(d.save).toHaveBeenCalledWith({ trigger: 'login', text: 'tired but ok' });
+    expect(d.save).toHaveBeenCalledWith({ trigger: 'login', text: 'tired but ok', musicStarted: false });
     expect(d.onSaved).toHaveBeenCalledWith(at);
+  });
+
+  it('passes musicStarted to save', async () => {
+    const d = { ...deps(async () => ({})), musicStarted: () => true };
+    await handleSave('hi', d);
+    expect(d.save).toHaveBeenCalledWith({ trigger: 'login', text: 'hi', musicStarted: true });
   });
 
   it('flags a crisis after a successful save', async () => {
