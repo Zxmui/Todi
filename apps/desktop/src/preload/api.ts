@@ -1,6 +1,6 @@
 import type { Checkin, Settings } from '@todi/core';
 
-export type SaveResult = { ok: true; crisis: boolean } | { ok: false; message: string };
+export type SaveResult = { ok: true; crisis: boolean } | { ok: false; crisis: boolean; message: string };
 
 /** The only bridge between Todi's pages and the main process. */
 export interface TodiApi {

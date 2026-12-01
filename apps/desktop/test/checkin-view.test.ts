@@ -47,7 +47,7 @@ describe('check-in window', () => {
   });
 
   it('offline failure keeps the text and shows the message', async () => {
-    const a = api({ saveCheckin: vi.fn(async () => ({ ok: false as const, message: "Couldn't save — check your connection. Your words are still here." })) });
+    const a = api({ saveCheckin: vi.fn(async () => ({ ok: false as const, crisis: false, message: "Couldn't save — check your connection. Your words are still here." })) });
     mountCheckin(document, a, new Date());
     type('a long day');
     await save();
@@ -80,6 +80,18 @@ describe('check-in window', () => {
     expect(a.openHelpline).toHaveBeenCalled();
     $('crisis-close').click();
     expect(a.close).toHaveBeenCalled();
+  });
+
+  it('a failed save with crisis text still shows the helpline and keeps the words', async () => {
+    const a = api({ saveCheckin: vi.fn(async () => ({ ok: false as const, crisis: true, message: "Couldn't save — check your connection. Your words are still here." })) });
+    mountCheckin(document, a, new Date());
+    type('I want to die');
+    await save();
+    expect($('crisis').hidden).toBe(false);
+    expect($('crisis-body').textContent).toBe(CRISIS_MESSAGE.body);
+    expect($('form').hidden).toBe(false);
+    expect($<HTMLTextAreaElement>('text').value).toBe('I want to die');
+    expect($('status').textContent).toBe("Couldn't save — check your connection. Your words are still here.");
   });
 
   it('snooze calls snooze', () => {

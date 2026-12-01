@@ -1,6 +1,5 @@
 import {
   CRISIS_MESSAGE,
-  detectCrisis,
   getSettings,
   listCheckins,
   saveCheckin,
@@ -11,16 +10,10 @@ import {
 } from '@todi/core';
 import { ipcMain, shell } from 'electron';
 import { bus } from './bus';
+import { handleSave } from './save-checkin';
 import type { Scheduler } from './scheduler';
 import { getDb, signIn } from './supabase';
 import { closeCheckinWindow, closeSignInWindow, showSignInWindow } from './windows';
-
-const MESSAGES: Record<TodiDataError['kind'], string> = {
-  offline: "Couldn't save — check your connection. Your words are still here.",
-  auth: 'Please sign in again — your words are still here.',
-  invalid: 'Please write something before saving.',
-  unknown: 'Something went wrong saving — your words are still here.',
-};
 
 const SETTINGS_MESSAGES: Record<TodiDataError['kind'], string> = {
   offline: "Couldn't save — check your connection.",
@@ -45,16 +38,14 @@ export function registerCheckinIpc(deps: {
   isPaused(): boolean;
 }): void {
   ipcMain.handle('todi:save-checkin', async (_e, text: unknown) => {
-    if (typeof text !== 'string') return { ok: false, message: MESSAGES.invalid };
-    try {
-      await saveCheckin(getDb(), { trigger: deps.currentTrigger(), text });
-      deps.scheduler.onSaved(new Date());
-      return { ok: true, crisis: detectCrisis(text) };
-    } catch (e) {
-      const kind = e instanceof TodiDataError ? e.kind : 'unknown';
-      if (kind === 'auth') showSignInWindow();
-      return { ok: false, message: MESSAGES[kind] };
-    }
+    if (typeof text !== 'string') return { ok: false, crisis: false, message: 'Please write something before saving.' };
+    return handleSave(text, {
+      trigger: deps.currentTrigger(),
+      save: (input) => saveCheckin(getDb(), input),
+      onSaved: (at) => deps.scheduler.onSaved(at),
+      onAuthError: () => showSignInWindow(),
+      now: () => new Date(),
+    });
   });
 
   ipcMain.on('todi:snooze', () => {

@@ -1,4 +1,5 @@
 import { BrowserWindow } from 'electron';
+import { CHECKIN_WINDOW, MAIN_WINDOW, SIGNIN_WINDOW } from './window-options';
 import path from 'node:path';
 
 const RENDERER = path.join(__dirname, '..', 'renderer');
@@ -36,7 +37,7 @@ export function showMainWindow(): BrowserWindow {
     mainWindow.focus();
     return mainWindow;
   }
-  mainWindow = secureWindow({ width: 520, height: 640, title: 'Todi' }, 'main.html');
+  mainWindow = secureWindow(MAIN_WINDOW, 'main.html');
   // Closing hides to the tray; Todi keeps running.
   mainWindow.on('close', (e) => {
     if (!quitting) {
@@ -52,10 +53,12 @@ let signInWindow: BrowserWindow | null = null;
 export function showSignInWindow(): BrowserWindow {
   if (signInWindow && !signInWindow.isDestroyed()) {
     signInWindow.show();
+    signInWindow.moveTop();
     signInWindow.focus();
     return signInWindow;
   }
-  signInWindow = secureWindow({ width: 380, height: 360, resizable: false, title: 'Sign in to Todi' }, 'signin.html');
+  signInWindow = secureWindow(SIGNIN_WINDOW, 'signin.html');
+  signInWindow.once('ready-to-show', () => signInWindow?.moveTop());
   return signInWindow;
 }
 
@@ -72,7 +75,7 @@ export function showCheckinWindow(trigger: string, onClosed: () => void): Browse
     return checkinWindow;
   }
   checkinWindow = secureWindow(
-    { width: 420, height: 360, resizable: false, minimizable: false, maximizable: false, alwaysOnTop: true, center: true, title: 'Quick check-in' },
+    CHECKIN_WINDOW,
     'checkin.html',
     { trigger },
   );

@@ -31,6 +31,8 @@ export function mountCheckin(doc: Document, api: CheckinApi, now: Date): void {
     const res = await api.saveCheckin(text.value);
     if (!res.ok) {
       status.textContent = res.message;
+      // Show support even when the save didn't go through; the words stay for a retry.
+      if (res.crisis) crisis.hidden = false;
       refresh();
       return;
     }
