@@ -4,6 +4,7 @@ import path from 'node:path';
 import { bus } from './bus';
 import { getEnvironment } from './environment';
 import { registerAuthIpc, registerCheckinIpc } from './ipc';
+import { shouldRegisterLoginItem } from './login-item';
 import { createScheduler } from './scheduler';
 import { ensureSignedIn, getDb, signOut, watchAuth } from './supabase';
 import { buildTrayMenu } from './tray';
@@ -96,7 +97,10 @@ if (!app.requestSingleInstanceLock()) {
   });
 
   void app.whenReady().then(async () => {
-    if (app.isPackaged) app.setLoginItemSettings({ openAtLogin: true, args: ['--from-login'] });
+    const loginArgs = ['--from-login'];
+    if (shouldRegisterLoginItem(app.isPackaged, app.getLoginItemSettings({ args: loginArgs }))) {
+      app.setLoginItemSettings({ openAtLogin: true, args: loginArgs });
+    }
     tray = new Tray(nativeImage.createFromPath(path.join(__dirname, '..', '..', 'assets', 'tray.png')));
     tray.setToolTip('Todi');
     tray.on('click', () => showMainWindow());
